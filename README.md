@@ -2,6 +2,9 @@
 
 *a garden that sings*
 
+> Next door in this sandbox: [**\*unattested**](unattested/), a land of languages
+> nobody ever spoke. [Open it here](https://ecuzmici.github.io/experiment/unattested/).
+
 **Play it now: https://ecuzmici.github.io/experiment/**
 
 (also mirrored as a [Claude artifact](https://claude.ai/code/artifact/45ff353d-dc5b-4f7a-b42a-c1a96e833ede) —

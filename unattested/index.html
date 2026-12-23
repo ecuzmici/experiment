@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unattested</title>
+<meta name="description" content="A land of languages nobody ever spoke. Drag through 4,000 years and watch one of them become many.">
+<meta property="og:title" content="Unattested">
+<meta property="og:description" content="A land of languages nobody ever spoke. Drag through 4,000 years and watch one of them become many.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ecuzmici.github.io/experiment/unattested/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f4f6f3">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/fira-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body data-view="map">
+<header class="top">
+  <a class="mark" href="#/" aria-label="Unattested, back to the map"><span aria-hidden="true">*</span>unattested</a>
+  <nav aria-label="Pages">
+    <a href="#/" data-nav="map">Map</a>
+    <a href="#/puzzle" data-nav="puzzle">Puzzle</a>
+    <a href="#/about" data-nav="about">About</a>
+  </nav>
+</header>
+<main>
+  <section id="map" class="mapview" aria-label="Map">
+    <canvas id="canvas" role="img" aria-label="Map of the land, coloured by language"></canvas>
+    <div class="layer" id="layer"></div>
+    <p class="hint" id="hint" role="status"></p>
+    <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div>
+    <div class="time">
+      <button type="button" id="play" aria-label="Play the 4,000 years"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg></button>
+      <div class="track"><input id="year" type="range" min="0" max="200" step="1" value="200" aria-label="Year"><div class="ticks" aria-hidden="true"><i>0</i><i>1000</i><i>2000</i><i>3000</i><i>4000</i></div></div>
+      <output id="yearout" for="year"></output>
+    </div>
+    <aside class="panel" id="panel" aria-live="off"><button type="button" class="grip" id="grip" aria-label="Resize the panel"></button><div class="panel-in" id="panelin"></div></aside>
+  </section>
+  <section id="puzzle" class="page" hidden></section>
+  <section id="about" class="page" hidden></section>
+</main>
+<noscript><p class="page">This land is grown by a program in your browser, so it needs JavaScript.</p></noscript>
+</body>
+</html>
