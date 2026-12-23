@@ -31,10 +31,10 @@ export function looked(N, p, t) {
 
 export function say(N, a) {
   const c = WHO[a.p], r = new Rng(N.seed, a.kind, a.p, a.t ?? '', a.q ?? ''), out = [];
-  const th = THING[N.thing], pick = (x) => r.pick(x);
+  const th = THING[N.thing], pick = (x) => r.pick(x), turn = (x, k) => x[(hash(N.seed, a.p, k) + a.t) % x.length]; // turn: a different one each half hour
   if (a.kind === 'time') {
     const many = a.sights.length + (a.thing ? 1 : 0) + (a.smell ? 1 : 0) + a.told.length;
-    if (r.chance(many > 2 ? 0.1 : 0.34)) out.push(pick(c.open).replace('{bells}', BELLS[a.t]));
+    if (r.chance(many > 2 ? 0.1 : 0.34)) out.push(turn(c.open, 'open').replace('{bells}', BELLS[a.t]));
     const d = doing(a.p, a.claim, a.act);
     out.push(a.claim === 'bed' ? pick(['In my room, ', 'Up in my room, ', 'I was in my room, ']) + d + '.' : pick([cap(inRoom(a.claim)) + ', ', 'I was ' + inRoom(a.claim) + ', ']) + d + '.');
     const w = a.sights.filter((x) => x.how === 'with');
@@ -42,7 +42,7 @@ export function say(N, a) {
     else if (w.length === 2 && looked(N, w[0].who, a.t) === looked(N, w[1].who, a.t)) out.push(`${cap(list(w.map((x) => nameOf(x.who))))} were there, ${looked(N, w[0].who, a.t)}.`);
     else if (w.length === 2) out.push(`${Name(w[0].who)} was there, ${looked(N, w[0].who, a.t)}. So was ${nameOf(w[1].who)}, ${looked(N, w[1].who, a.t)}.`);
     else if (w.length) out.push(`${cap(list(w.map((x) => nameOf(x.who))))} were all there.`);
-    else if (a.alone) out.push(pick(c.alone));
+    else if (a.alone) out.push(turn(c.alone, 'alone'));
     out.push(...passed(N, a.sights.filter((q) => q.how === 'pass'), pick));
     const gone = {}; for (const x of a.sights.filter((q) => q.how === 'went')) (gone[x.room] = gone[x.room] || []).push(x);
     for (const l of Object.values(gone)) if (l.length > 1) out.push(`${cap(list(l.map((x) => nameOf(x.who))))} went past me ${l[0].room === 'cellar' ? 'and down to the cellar' : 'into the glasshouse'}.`);
@@ -50,9 +50,9 @@ export function say(N, a) {
     if (a.thing) out.push(pick(th[a.thing]));
     if (a.smell) out.push(a.smell.trait === 'pipe' ? pick(['Somebody had just been smoking a pipe in there.', 'The air was thick with pipe smoke, and nobody there to own it.']) : pick(['It smelled of lavender, as if somebody had only just gone.', 'Someone had left a whole cloud of lavender behind.']));
     if (a.steps) out.push(a.steps.stick ? pick(['There was someone up in the attic with a stick. Tap, tap, tap.', 'I could hear a walking stick going about in the attic.']) : a.steps.many ? 'There were people moving about in the attic.' : pick(['Somebody was moving about up in the attic.', 'I heard boards creak in the attic.']));
-    if (a.piano) out.push(pick(['You could hear the piano.', 'Someone was playing the piano.', 'The piano was going.']));
+    if (a.piano) out.push(turn(['You could hear the piano.', 'Someone was playing the piano.', 'The piano was going.'], 'piano'));
     for (const x of a.told) out.push(hearsay(x, pick));
-    if (r.chance(many > 1 ? 0.06 : 0.24)) out.push(pick(c.close));
+    if (r.chance(many > 1 ? 0.06 : 0.24)) out.push(turn(c.close, 'close'));
   } else if (a.kind === 'person') {
     const q = a.q, runs = [];
     for (const x of a.sights.filter((y) => y.how === 'with')) { const l = runs[runs.length - 1]; if (l && l.room === x.room && l.to === x.t - 1) l.to = x.t; else runs.push({ ...x, from: x.t, to: x.t }); }
@@ -102,7 +102,7 @@ export function opening(N) {
   const e = EVES.find((x) => x.id === N.eve.id) || N.eve, th = THING[N.thing], f = (s) => s.replace('{b}', nameOf(N.b));
   return { title: cap(th.the), eve: f(e.eve), day: f(e.day), lines: [
     `It was ${f(e.eve)}. The road was already under snow. At eight, when ${['', '', '', '', 'four', 'five', 'six', 'seven'][N.cast.length]} people got up from dinner, ${th.the} was ${th.where}. Everyone agrees about that.`,
-    `At midnight it was gone. This morning it was found ${FOUND[N.X]}.`,
+    `By half past eleven it was gone. This morning it was found ${FOUND[N.X]}.`,
     'There are no tracks in the snow. It was one of them.'] };
 }
 export function motive(N) { const th = THING[N.thing], r = new Rng(N.seed, 'why'); return pro([].concat(r.pick(th.why.filter((w) => !Array.isArray(w) || !w.slice(1).includes(N.thief))))[0], N.thief); }

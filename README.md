@@ -4,6 +4,8 @@
 
 > Next door in this sandbox: [**\*unattested**](unattested/), a land of languages
 > nobody ever spoke. [Open it here](https://ecuzmici.github.io/experiment/unattested/).
+> And [**The Night Before**](night-before/), a snowed-in house with something missing
+> in the morning. [Open it here](https://ecuzmici.github.io/experiment/night-before/).
 
 **Play it now: https://ecuzmici.github.io/experiment/**
 

@@ -11,7 +11,7 @@ export function plan(n) {
   const d = dateOf(n), w = d.getUTCDay(), md = (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), o = {};
   if (md === 1224) Object.assign(o, { eve: 'christmas', thing: 'star' }); if (md === 1230) o.eve = 'newyear';
   if (n === 1 || w === 1 || w === 2) Object.assign(o, { secrets: 2, max: 6, mood: 'an easy one' });
-  else if (w === 6 || w === 0) Object.assign(o, { secrets: 3, min: 7, mood: 'a knotty one' });
+  else if (w === 6 || w === 0) Object.assign(o, { secrets: 3, min: 7, wide: 3, mood: 'a knotty one' });
   return o;
 }
 export const SMALL = { people: 4, secrets: 1, min: 2, max: 5 };
@@ -21,3 +21,5 @@ export function nightFor(id) {
   if (id[0] === 'r') return makeNight(id, { at: OTHERS[+id.slice(1) - 1] || 0 });
   return makeNight('n' + id, { ...plan(+id), at: NIGHTS[+id] || 0 }) || makeNight('n' + id);
 }
+// how long until the plough comes back, at five minutes a question
+export const questions = (id) => (id === 'small' ? 18 : +id && plan(+id).wide ? 36 : 30);

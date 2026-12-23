@@ -17,7 +17,7 @@ export function draft(rng, opt = {}) {
   const thing = opt.thing ? THINGS.find((x) => x.id === opt.thing) : rng.pick(THINGS.filter((x) => !x.only || x.only === eve.id));
   const R = thing.room, X = rng.pick(Object.keys(FOUND).filter((r) => r !== R));
   const order = rng.shuffle(cast), thief = order[0];
-  const k = rng.int(1, T - 3), h = rng.int(k + 1, Math.min(T - 1, k + 3));
+  const k = rng.int(1, T - 2), h = k + 1; // taken at k, hidden half an hour later
   const loc = {}, act = {}, hide = {}, lie = {};
   for (const p of cast) { loc[p] = Array(T).fill(null); act[p] = Array(T).fill(null); hide[p] = Array(T).fill(null); lie[p] = Array(T).fill(null); }
   loc[thief][k] = R; act[thief][k] = { theft: 1 }; hide[thief][k] = 'theft'; loc[thief][h] = X; act[thief][h] = { stash: 1 }; hide[thief][h] = 'stash';
@@ -157,15 +157,15 @@ export class Notebook {
     for (let ch = true; ch;) { ch = false; for (const m of marks) { const can = this.cast.filter((p) => has(p, m.trait) && (S[p][m.t] === null || S[p][m.t] === m.room)); if (can.length === 1 && S[can[0]][m.t] === null) { S[can[0]][m.t] = m.room; ch = true; } } }
     return S;
   }
-  window() { // the half hours in which the thing can have gone
-    let a = -1, b = T; for (const o of this.obs) { if (o.state === 'here') a = Math.max(a, o.t); else b = Math.min(b, o.t); } return [a + 1, b - 1];
+  window() { // the half hours in which the thing can have gone: it was there at eight, and gone by half past eleven
+    let a = 0, b = T - 1; for (const o of this.obs) { if (o.state === 'here') a = Math.max(a, o.t); else b = Math.min(b, o.t); } return [a + 1, b - 1];
   }
   suspects() {
     const S = this.sure(), [a, b] = this.window(), out = [];
     const barred = (p, r, t) => this.cast.some((w) => w !== p && S[w][t] === r && this.cells[w][t].asked && this.cells[w][t].comp && this.cells[w][t].claims.some((c) => c.room === r) && !this.cells[w][t].comp.includes(p));
     for (const p of this.cast) {
       let ok = false;
-      for (let k = a; k <= Math.min(b, T - 2) && !ok; k++) { if (S[p][k] !== null) continue; for (let h = k + 1; h < T && !ok; h++) if ((S[p][h] === null && !barred(p, this.X, h)) || S[p][h] === this.X) ok = true; }
+      for (let k = a; k <= Math.min(b, T - 2) && !ok; k++) if (S[p][k] === null && (S[p][k + 1] === this.X || (S[p][k + 1] === null && !barred(p, this.X, k + 1)))) ok = true;
       if (ok) out.push(p);
     }
     return out;
@@ -174,8 +174,9 @@ export class Notebook {
   clash(p, t) {
     const c = this.cells[p][t]; if (!c.claims.length) return null; const now = c.claims[c.claims.length - 1].room;
     const s = c.seen.find((x) => x.room !== now); if (s) return { by: s.by, room: s.room, how: 'seen' };
-    const S = this.sure()[p][t]; if (S && S !== now) return { by: null, room: S, how: 'must' };
-    if (now !== 'bed') for (const w of this.cast) { if (w === p) continue; const d = this.cells[w][t]; if (d.claims.length && d.claims[d.claims.length - 1].room === now && d.comp && !d.comp.includes(p) && !(c.comp && c.comp.includes(w))) return { by: w, room: now, how: 'absent' }; }
+    const all = this.sure(), S = all[p][t]; if (S && S !== now) return { by: null, room: S, how: 'must' };
+    if (S) return null; // somebody can vouch for them
+    if (now !== 'bed') for (const w of this.cast) { if (w === p || (all[w][t] && all[w][t] !== now)) continue; /* a story already disproved casts no doubt on anyone */ const d = this.cells[w][t]; if (d.claims.length && d.claims[d.claims.length - 1].room === now && d.comp && !d.comp.includes(p) && !(c.comp && c.comp.includes(w))) return { by: w, room: now, how: 'absent' }; }
     return null;
   }
 }
@@ -187,19 +188,21 @@ export function everything(N) {
   for (let ch = true; ch;) { ch = false; for (const p of N.cast) for (let t = 0; t < T; t++) if (!B.cells[p][t].caught && B.clash(p, t)) ch = B.add(answerCaught(N, p, t)) || ch; }
   return B;
 }
+// the single most useful thing to ask next, for somebody who already has these answers
+const answers = (N) => { const all = []; for (const p of N.cast) { for (let t = 0; t < T; t++) all.push(answerTime(N, p, t)); for (const q of N.cast) if (q !== p) all.push(answerPerson(N, p, q)); all.push(answerThing(N, p)); } return all; };
+const run = (N, list) => { const B = new Notebook(N); for (const a of list) B.add(a); return B; };
+export function next(N, used, A = answers(N)) {
+  let best = null; const base = run(N, used), opts = A.filter((a) => !base.asked.has(Notebook.id(a)));
+  for (const p of N.cast) for (let t = 0; t < T; t++) if (!base.cells[p][t].caught && base.cells[p][t].asked && base.clash(p, t)) opts.push(answerCaught(N, p, t));
+  for (const a of opts) { const B = run(N, [...used, a]), n = B.suspects().length, S = B.sure(), solid = N.cast.reduce((q, p) => q + S[p].filter(Boolean).length, 0), [x, y] = B.window(); const sc = -n * 20 + solid - (y - x) * 2; if (!best || sc > best.sc) best = { sc, a, n }; }
+  return best;
+}
 // the fewest questions we can find that leave one name (a detective with perfect luck)
 export function shortest(N) {
-  const all = []; for (const p of N.cast) { for (let t = 0; t < T; t++) all.push(() => answerTime(N, p, t)); for (const q of N.cast) if (q !== p) all.push(() => answerPerson(N, p, q)); all.push(() => answerThing(N, p)); }
-  const A = all.map((f) => f()), run = (list) => { const B = new Notebook(N); for (const a of list) B.add(a); return B; };
-  let used = [], left = N.cast.length;
-  for (let g = 0; g < 16 && left > 1; g++) {
-    let best = null; const base = run(used), opts = A.filter((a) => !base.asked.has(Notebook.id(a)));
-    for (const p of N.cast) for (let t = 0; t < T; t++) if (!base.cells[p][t].caught && base.cells[p][t].asked && base.clash(p, t)) opts.push(answerCaught(N, p, t));
-    for (const a of opts) { const B = run([...used, a]), n = B.suspects().length, S = B.sure(), solid = N.cast.reduce((q, p) => q + S[p].filter(Boolean).length, 0), [x, y] = B.window(); const sc = -n * 20 + solid - (y - x) * 2; if (!best || sc > best.sc) best = { sc, a, n }; }
-    if (!best) break; used.push(best.a); left = best.n;
-  }
+  const A = answers(N); let used = [], left = N.cast.length;
+  for (let g = 0; g < 16 && left > 1; g++) { const best = next(N, used, A); if (!best) break; used.push(best.a); left = best.n; }
   if (left > 1) return null;
-  for (let i = used.length - 1; i >= 0; i--) { const t = used.filter((_, j) => j !== i); const B = run(t); if (t.some((a) => a.kind === 'caught' && !B.cells[a.p][a.t].asked)) continue; if (B.suspects().length === 1) used = t; }
+  for (let i = used.length - 1; i >= 0; i--) { const t = used.filter((_, j) => j !== i); const B = run(N, t); if (t.some((a) => a.kind === 'caught' && !B.cells[a.p][a.t].asked)) continue; if (B.suspects().length === 1) used = t; }
   return used;
 }
 
@@ -208,9 +211,9 @@ function promising(N) {
   const seen = {}; for (const p of N.cast) seen[p] = Array(T).fill(null);
   for (const p of N.cast) for (let t = 0; t < T; t++) if (!(p === N.thief && t === N.k)) for (const x of sights(N, p, t)) seen[x.who][t] = x.room;
   for (let t = 0; t < T; t++) { const pi = pianoAt(N, t); if (pi && count(N.cast, 'piano') < 3) seen[pi][t] = 'music'; }
-  let a = -1, b = T; for (const p of N.cast) for (let t = 0; t < T; t++) if (!N.lie[p][t]) { const s = notices(N, p, t); if (s === 'here') a = Math.max(a, t); if (s === 'gone') b = Math.min(b, t); }
-  if (b - a < 3) return false;
-  for (const p of N.cast) { if (p === N.thief) { if (seen[p][N.k]) return false; continue; } for (let k = a + 1; k < b && k < T - 1; k++) if (!seen[p][k]) for (let h = k + 1; h < T; h++) if (!seen[p][h] || seen[p][h] === N.X) { if (seen[p][h] === N.X || !N.cast.some((w) => w !== p && seen[w][h] === N.X && !N.lie[w][h])) return false; } }
+  let a = 0, b = T - 1; for (const p of N.cast) for (let t = 0; t < T; t++) if (!N.lie[p][t]) { const s = notices(N, p, t); if (s === 'here') a = Math.max(a, t); if (s === 'gone') b = Math.min(b, t); }
+  if (b - a < 3) return false; // at least two half hours to choose between
+  for (const p of N.cast) { if (p === N.thief) { if (seen[p][N.k]) return false; continue; } for (let k = a + 1; k < b && k < T - 1; k++) if (!seen[p][k]) { const h = k + 1; if (seen[p][h] === N.X || (!seen[p][h] && !N.cast.some((w) => w !== p && seen[w][h] === N.X && !N.lie[w][h]))) return false; } }
   return true;
 }
 
@@ -226,7 +229,7 @@ export function makeNight(seed, opt = {}) {
     const liars = N.cast.filter((p) => N.lie[p].some((l, t) => l && first.clash(p, t)));
     if (!liars.includes(N.thief) || liars.length < 2) continue;
     if (first.suspects().length > 3) continue;
-    const [a, b] = B.window(); if (b - a < 1) continue; // more than one half hour to worry about
+    const [a, b] = B.window(); if (b - a + 1 < (opt.wide || 2)) continue; // more than one half hour to worry about
     const way = shortest(N); if (!way || way.length < (opt.min || 5) || way.length > (opt.max || 9)) continue;
     N.seed = seed; N.par = way.length; N.path = way; N.at = g;
     N.b = rng.pick(N.cast.filter((p) => p !== N.thief));

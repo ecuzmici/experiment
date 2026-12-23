@@ -1,6 +1,6 @@
 # The Night Before
 
-Seven people, a snowed-in house, and something missing in the morning. You arrive after it's all over and have twenty-four questions to find out who took it. Then you name somebody, the lights come on, and you watch what really happened.
+Seven people, a snowed-in house, and something missing in the morning. You arrive after it's all over and have time for about thirty questions to find out who took it. Then you name somebody, the lights come on, and you watch what really happened.
 
 **[ecuzmici.github.io/experiment/night-before](https://ecuzmici.github.io/experiment/night-before/)**, a new night every day.
 
@@ -32,7 +32,7 @@ Most evenings fail that. `tools/table.mjs` looks for good ones ahead of time so 
 ## The rules everybody in the house follows
 
 1. Everyone was somewhere, and in one place per half hour.
-2. One person took it, with nobody else in the room, and hid it later that evening. They lie about both.
+2. One person took it, alone in the room, and half an hour later they were at the hiding place. They lie about where they were both times.
 3. Others lie too, but only about where they were themselves, and only to keep a secret.
 4. What somebody says they saw is true. They may leave things out.
 5. What somebody was *told* is only what they were told.

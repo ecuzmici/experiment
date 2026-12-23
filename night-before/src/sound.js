@@ -31,4 +31,5 @@ const TUNES = [
   { beat: 0.44, up: seq('60 65/1.5 65/.5 65 69 67/1.5 65/.5 67 69 65/1.5 65/.5 69 72 74/3'), low: [[41, 1, 4], [57, 2, 3], [48, 5, 4], [58, 6, 3], [41, 9, 4], [57, 10, 3], [46, 13, 3], [58, 13, 3]] },
   { beat: 0.46, up: seq('69 72/2 74 76/1.5 77/.5 76 74/2 71 67/1.5 69/.5 71 72/2'), low: [[45, 1, 3], [52, 2, 2], [45, 4, 3], [52, 5, 2], [43, 7, 3], [50, 8, 2], [43, 10, 3]] },
 ];
-export function tune(n) { if (!ready()) return; const T = TUNES[n % TUNES.length]; for (const [m, t, d] of T.up) note(hz(m), t * T.beat, d * T.beat + 1.1, 0.13, PIANO, 1500); for (const [m, t, d] of T.low) note(hz(m), t * T.beat, d * T.beat + 1, 0.075, PIANO, 900); }
+let until = 0; // one tune at a time
+export function tune(n) { if (!ready() || C.currentTime < until) return; const T = TUNES[n % TUNES.length]; until = C.currentTime + 7; for (const [m, t, d] of T.up) note(hz(m), t * T.beat, d * T.beat + 1.1, 0.13, PIANO, 1500); for (const [m, t, d] of T.low) note(hz(m), t * T.beat, d * T.beat + 1, 0.075, PIANO, 900); }

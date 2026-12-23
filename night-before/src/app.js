@@ -1,6 +1,6 @@
 import { h, $ } from './dom.js';
 import { hash } from './rng.js';
-import { Notebook, answerTime, answerPerson, answerThing, answerCaught, has, pianoAt } from './night.js';
+import { Notebook, answerTime, answerPerson, answerThing, answerCaught, next, pianoAt } from './night.js';
 import { say, ask, opening, motive, THING, SECRET, nameOf, cap, looked, pro, was } from './talk.js';
 import { WHO } from './cast.js';
 import { SLOTS, clock, clockShort, ROOMS, way } from './house.js';
@@ -11,7 +11,7 @@ import { icon } from './icons.js';
 import { snow } from './snow.js';
 import { sound, chime, tune, click, soundOn } from './sound.js';
 import { about } from './about.js';
-import { nightFor, tonight, dayName, plan, OTHER } from './calendar.js';
+import { nightFor, tonight, dayName, plan, questions, OTHER } from './calendar.js';
 
 const T = SLOTS, INK = { ...COAT, bruno: '#b07a45' }, main = $('main'), sheet = $('sheet'), still = matchMedia('(prefers-reduced-motion: reduce)');
 let G = null; // the game on the table
@@ -29,7 +29,7 @@ function open(id) {
 const save = () => put((s) => { s[G.id] = { asked: G.B.log.map((a) => Notebook.id(a)), struck: [...G.struck], hints: G.hints || 0, done: G.done, at: Date.now() }; const ks = Object.keys(s).filter((k) => s[k].at).sort((a, b) => s[b].at - s[a].at); for (const k of ks.slice(80)) delete s[k]; });
 function answer(id) { const [k, p, x] = id.split(':'), N = G.N; if (!N.cast.includes(p)) return null; return k === 't' ? answerTime(N, p, +x) : k === 'p' ? answerPerson(N, p, x) : k === 'x' ? answerThing(N, p) : k === 'c' ? answerCaught(N, p, +x) : null; }
 const find = (id) => G.B.log.find((a) => Notebook.id(a) === id);
-const spent = () => G.B.log.length + (G.hints || 0), limit = () => (G.id === 'small' ? 12 : 24), left = () => limit() - spent();
+const spent = () => G.B.log.length + (G.hints || 0), limit = () => questions(G.id), left = () => limit() - spent();
 const morning = (n) => { const m = 480 + n * 5; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
 // ---------------------------------------------------------------- the table: house, notebook, clock
@@ -38,7 +38,7 @@ function play() {
   const N = G.N, stage = h('div.stage'), board = h('div'), foot = h('div.foot'), legend = h('div.legend');
   stage.innerHTML = house(N) + '<canvas class="snowfall"></canvas>';
   const cap_ = h('div.sky'); stage.append(cap_);
-  main.replaceChildren(h('div.play', null, stage, h('div.under', null, board, legend)), foot);
+  main.replaceChildren(h('div.play', null, stage, h('div.under', null, board, legend, h('div.btns', null, h('button.btn.line', { on: { click: think } }, 'Help me think (costs a question)')))), foot);
   ui = { stage, board, foot, legend, cap: cap_, dolls: dolls(stage) }; snow(stage.querySelector('.snowfall'));
   for (const q of stage.querySelectorAll('.hit')) q.addEventListener('click', () => tapRoom(q.dataset.hit));
   paint();
@@ -91,7 +91,7 @@ function tapRoom(k) { const b = belief(G.t), l = G.N.cast.filter((p) => b[p].roo
 
 // ---------------------------------------------------------------- sheets
 function show(tall, ...kids) { sheet.className = 'sheet' + (tall ? ' tall' : ''); sheet.hidden = false; sheet.replaceChildren(h('button.x', { 'aria-label': 'Close', on: { click: hide } }, '×'), ...kids.flat(9).filter(Boolean)); sheet.scrollTop = 0; sheet.style.animation = 'none'; void sheet.offsetWidth; if (!G || G.sheet !== 'open') sheet.style.animation = ''; if (G) G.sheet = 'open'; sheet.focus({ preventScroll: true }); }
-function hide() { sheet.hidden = true; if (G) { G.sheet = null; G.who = null; G.last = null; if (ui && !G.done && main.contains(ui.stage)) paint(); } }
+function hide() { sheet.hidden = true; if (G) { G.sheet = null; G.locked = false; G.who = null; G.last = null; if (ui && !G.done && main.contains(ui.stage)) paint(); } }
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) hide(); });
 document.addEventListener('pointerdown', (e) => { if (!sheet.hidden && G && !G.locked && !sheet.contains(e.target) && !e.target.closest('button, .hit')) hide(); });
 
@@ -125,14 +125,14 @@ function doubt(p, t, x) {
 function thingSheet() {
   const N = G.N, th = THING[N.thing], [a, z] = G.B.window(), o = G.told;
   show(false, h('div.prose', null, h('h2', { style: 'margin-top:0' }, o.title), h('p', null, `${cap(th.the)} was ${th.where} at eight. It turned up ${FOUND[N.X]}.`),
-    h('p', null, a === z ? `From what you’ve heard, it went at ${clock(a)}.` : a === 0 && z === T - 1 ? 'Nobody has told you anything about it since dinner. Anyone who was in the room, or walked through it, will have noticed.' : `From what you’ve heard, it went somewhere between ${clock(a)} and ${clock(z)}.`),
-    h('p', null, `So one of them was alone ${ROOMS[N.R].in} at some point then, and was ${ROOMS[N.X].in} later on.`)));
+    h('p', null, a === z ? `From what you’ve heard, it went at ${clock(a)}.` : a === 1 && z === T - 2 ? 'Nobody has told you anything about it since dinner. Anyone who was in the room, or walked through it, will have noticed.' : `From what you’ve heard, it went somewhere between ${clock(a)} and ${clock(z)}.`),
+    h('p', null, `So one of them was alone ${ROOMS[N.R].in} at some point then, and was ${ROOMS[N.X].in} half an hour later.`)));
 }
 
 // ---------------------------------------------------------------- words of advice
 const RULES = [
   'Everyone was somewhere. The clock strikes every half hour, and nobody was in two places between one strike and the next.',
-  'One person took it, with nobody else in the room, and hid it later that evening. They will lie about where they were both times.',
+  'One person took it, alone in the room, and half an hour later they were at the hiding place. They will lie about where they were both times.',
   'Others may be lying too, to keep a secret of their own. They only ever lie about where they themselves were.',
   'What somebody saw is true. Nobody here lies about another person. They may leave something out.',
   'What somebody was told is only what they were told.',
@@ -140,25 +140,26 @@ const RULES = [
 function intro() {
   const o = G.told; G.locked = true;
   show(true, h('div.prose', null, h('p.small', null, G.id === 'small' ? 'A small one, to learn on' : G.id[0] === 'r' ? 'Some other night' : `Night ${G.id}${plan(+G.id).mood ? ', ' + plan(+G.id).mood : ''}`), h('h1', null, o.title), o.lines.map((l) => h('p', null, l)),
-    h('p', null, `You came up behind the plough’s first run, and it will be back at ${G.id === 'small' ? 'nine' : 'ten'}. That gives you ${G.id === 'small' ? 'twelve' : 'twenty-four'} questions.`),
+    h('p', null, `You came up behind the plough’s first run, and it will be back at ${{ 18: 'half past nine', 30: 'half past ten', 36: 'eleven' }[limit()]}. That gives you time for ${{ 18: 'eighteen', 30: 'thirty', 36: 'thirty-six' }[limit()]} questions.`),
     h('div.btns', null, h('button.btn', { on: { click: () => { G.locked = false; hide(); save(); if (!store().seen) { put((s) => { s.seen = 1; }); rules(); } } } }, 'Go in')), store().seen || G.id === 'small' ? null : h('p.small', { style: 'margin-top:18px' }, 'First time? ', h('a', { href: '#/small' }, 'Start with a small one'), ', four people and one secret.')));
 }
 function rules() {
   show(true, h('div.prose', null, h('h1', null, 'What you can count on'), h('ol', null, RULES.map((r) => h('li', null, r))),
     h('h2', null, 'How to ask'), h('p', null, 'Tap a square in the notebook to ask somebody about that half hour, or a name to ask about somebody else. Each question takes five minutes. The house shows what you believe so far: people stand where they were seen, and are faint where you have only their word.'),
-    h('p', null, 'You are looking for the one person who could have been alone with the thing when it went, and at the hiding place afterwards. Catching someone in a lie isn’t the same as catching the thief. It is often how you find out they’re innocent.'),
-    G && !G.done && ui ? h('div.btns', null, h('button.btn.line', { on: { click: think } }, 'Help me think (costs a question)')) : null));
+    h('p', null, 'You are looking for the one person who could have been alone with the thing when it went, and at the hiding place half an hour later. Catching someone in a lie isn’t the same as catching the thief. It is often how you find out they’re innocent.'),
+    h('p', null, 'If you’re stuck, there’s a button under the notebook that thinks it through with you. That takes five minutes too.')));
 }
 function think() {
   if (left() <= 0) return accuse(true);
   G.hints = (G.hints || 0) + 1; const N = G.N, B = G.B, S = B.sure(), sus = B.suspects(), [a, z] = B.window(), clear = N.cast.filter((p) => !sus.includes(p) && !G.struck.has(p)); let txt;
   if (sus.length === 1) txt = 'From what you’ve been told, only one of them could have done it. You have everything you need.';
   else if (clear.length) { const p = clear[0], c = WHO[p], ks = []; for (let k = a; k <= Math.min(z, T - 2); k++) ks.push(k); const all = ks.every((k) => S[p][k]);
-    txt = `You can cross off ${nameOf(p)}. ` + (all ? `It went ${a === z ? `at ${clock(a)}` : `between ${clock(a)} and ${clock(z)}`}, and somebody can place ${c.she ? 'her' : 'him'} for all of that.` : `${c.she ? 'She' : 'He'} might have taken it, but was never free to hide it ${ROOMS[N.X].in} afterwards.`); }
-  else { const lies = N.cast.flatMap((p) => Array.from({ length: T }, (_, t) => [p, t])).find(([p, t]) => B.cells[p][t].asked && !B.cells[p][t].caught && B.clash(p, t));
-    if (lies) txt = `What ${nameOf(lies[0])} says about ${clock(lies[1])} doesn’t fit. Put it to ${WHO[lies[0]].she ? 'her' : 'him'}.`;
-    else if (z - a > 3) txt = `You don’t yet know when it went. Ask people about ${THING[N.thing].the}, or about times when they might have been ${ROOMS[N.R].in}.`;
-    else { let best = null; for (const p of sus) for (let k = a; k <= Math.min(z, T - 2); k++) if (!S[p][k]) { const w = N.cast.find((q) => q !== p && answerPerson(N, q, p).sights.some((x) => x.t === k) && !find(`p:${q}:${p}`) && !find(`t:${q}:${k}`)); if (w && p !== N.thief) { best = [p, k, w]; break; } } txt = best ? `Nobody has placed ${nameOf(best[0])} at ${clock(best[1])}. Somebody will have seen ${WHO[best[0]].she ? 'her' : 'him'}. I’d try ${nameOf(best[2])}.` : `Look for who was ${ROOMS[N.X].in} after ${clock(a)}, and who saw them there.`; } }
+    txt = `You can cross off ${nameOf(p)}. ` + (all ? `It went ${a === z ? `at ${clock(a)}` : `between ${clock(a)} and ${clock(z)}`}, and somebody can place ${c.she ? 'her' : 'him'} for all of that.` : `There’s no half hour when ${c.she ? 'she' : 'he'} could have taken it and then been ${ROOMS[N.X].in} by the next.`); }
+  else { const n = next(N, B.log).a, p = n.p, him = WHO[p].she ? 'her' : 'him', wide = a === 1 && z === T - 2;
+    if (n.kind === 'caught') txt = `What ${nameOf(p)} says about ${clock(n.t)} doesn’t fit with what you’ve heard. Put it to ${him}.`;
+    else if (n.kind === 'thing') txt = `${wide ? 'You don’t yet know when it went' : 'You could narrow down when it went'}. I’d ask ${nameOf(p)} about ${THING[N.thing].the}.`;
+    else if (n.kind === 'time') txt = `${wide ? 'You don’t yet know when it went, or who was where. ' : ''}I’d ask ${nameOf(p)} about ${clock(n.t)}. ${WHO[p].she ? 'She' : 'He'} may have seen something.`;
+    else { const q = n.q, gap = [...Array(T).keys()].find((t) => t >= a && t <= z + 1 && !S[q][t] && n.sights.some((x) => x.t === t)); txt = gap === undefined ? `I’d ask ${nameOf(p)} about ${nameOf(q)}.` : `Nobody has placed ${nameOf(q)} at ${clock(gap)}. I’d ask ${nameOf(p)} about ${WHO[q].she ? 'her' : 'him'}.`; } }
   save(); show(false, h('div.prose', null, h('h2', { style: 'margin-top:0' }, 'Thinking it through'), h('p', null, txt), h('div.btns', null, clear.length && sus.length > 1 ? h('button.btn', { on: { click: () => { G.struck.add(clear[0]); save(); hide(); } } }, 'Cross off') : h('button.btn', { on: { click: hide } }, 'Right')))); paint();
 }
 
@@ -201,7 +202,7 @@ function reveal(again) {
     rest.replaceChildren(h('div.prose', null, h('h1', { style: 'margin-top:22px' }, right ? `It was ${nameOf(N.thief)}. You were right.` : `It was ${nameOf(N.thief)}, not ${nameOf(mine)}.`),
       h('p', null, motive(N)),
       right ? h('p', null, `You got there in ${qs}. Asking exactly the right people exactly the right things, it could have been done in ${N.par}.`)
-        : h('p', null, lied >= 0 ? `${cap(nameOf(mine))} did lie to you about ${clock(lied)}, or would have. ${cap(c.she ? 'she' : 'he')} was hiding something else.` : `At ${clock(N.k)}, when it went, ${nameOf(mine)} was ${pro(ROOMS[N.loc[mine][N.k]].in, mine)}.`),
+        : h('p', null, lied >= 0 ? (G.B.cells[mine][lied].asked ? `${cap(nameOf(mine))} did lie to you about ${clock(lied)}, but only to hide something else.` : `${cap(nameOf(mine))} was up to something at ${clock(lied)}, but it wasn’t this.`) : `At ${clock(N.k)}, when it went, ${nameOf(mine)} was ${pro(ROOMS[N.loc[mine][N.k]].in, mine)}.`),
       h('h2', null, 'The others who lied'), h('ul.liars', null, N.secrets.map((s) => h('li', null, s.who.map((p) => h('i', { html: dollSvg(p, 44) })), h('span', null, cap(was(s)))))),
       h('p', null, `${cap(G.told.day)} went ahead as planned.`)),
     h('div.btns', { style: 'padding-bottom:30px' }, G.id === 'small' ? h('a.btn', { href: '#/' + tonight() }, 'Now a full house') : h('a.btn', { href: '#/r' + (1 + Math.floor(Math.random() * OTHER)) }, 'Another night'), sh, +G.id && +G.id < tonight() ? h('a.btn.line', { href: '#/' + tonight() }, 'Tonight’s') : null), h('p.small', { style: 'color:var(--mute);padding-bottom:26px' }, 'There is a new night every day.', tonight() > 1 ? [' ', h('a', { href: '#/nights' }, 'Earlier nights')] : null));
@@ -214,9 +215,8 @@ const DOOR = { hall: [196, 269.6, 0.62], salon: [262, 269.6, 0.62], dining: [142
 const route = (N, p, a, b) => (a === b ? [] : way(a, b).slice(1, -1).map((r) => DOOR[r]).filter(Boolean));
 function caption(N, t) {
   const out = [h('b', null, cap(clock(t)) + '.')], n = (p) => nameOf(p), th = THING[N.thing], T_ = N.thief;
-  if (t === N.k) out.push(`${cap(n(T_))} is alone ${ROOMS[N.R].in}. ${cap(th.the)} goes into a pocket, or as near as it will fit. `);
+  if (t === N.k) out.push(`${cap(n(T_))} is alone ${ROOMS[N.R].in}. ${pro(th.take, T_)} `);
   else if (t === N.h) out.push(`${cap(n(T_))} hides it ${FOUND[N.X]}. `);
-  else if (t > N.k && t < N.h) out.push(`${cap(n(T_))} has it now, and is behaving very naturally. `);
   for (const s of N.secrets) if (t === s.t0) out.push(cap(was(s).replace(/ was | were /, (m) => (m === ' was ' ? ' is ' : ' are ')).replace('had been outside building', 'comes in from building')) + ' ');
   if (out.length === 1) { const who = N.cast.filter((p) => N.loc[p][t] !== 'bed'), p = who[(hash(N.seed, t) % who.length)] || N.cast[0], room = N.loc[p][t]; out.push(room === 'bed' ? 'Everybody is in bed, or says so.' : `${cap(n(p))} is ${ROOMS[room].in}, ${looked(N, p, t)}. `); const pi = pianoAt(N, t); if (pi && pi !== p) out.push(`${cap(n(pi))} is at the piano.`); }
   return out;
@@ -242,5 +242,5 @@ function route_() {
 addEventListener('hashchange', route_);
 $('rules').addEventListener('click', rules);
 const snd = $('sound'); const lab = () => { snd.textContent = soundOn() ? 'Sound on' : 'Sound off'; snd.setAttribute('aria-pressed', String(soundOn())); }; snd.addEventListener('click', () => { sound(!soundOn()); lab(); chime(1); }); lab();
-window.__n = { get G() { return G; }, open, talk, paint, answer, hide, accuse, reveal };
+window.__n = { think, get G() { return G; }, open, talk, paint, answer, hide, accuse, reveal };
 route_();
