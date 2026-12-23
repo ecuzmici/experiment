@@ -30,11 +30,12 @@ export async function showPuzzle(el, args, grow) {
 }
 
 // which of your letters are wrong, by lining the two words up
-function wrong(got, goal) {
+function wrong(a, b) {
+  const got = a.map(plainSeg), goal = b.map(plainSeg), sd = (i, j) => (got[i] === goal[j] ? 0 : 0.3 + segDist(a[i], b[j]));
   const n = got.length, m = goal.length, D = [], G = 0.62;
-  for (let i = 0; i <= n; i++) { D.push([]); for (let j = 0; j <= m; j++) D[i][j] = i === 0 ? j * G : j === 0 ? i * G : Math.min(D[i - 1][j - 1] + (got[i - 1] === goal[j - 1] ? 0 : 0.3 + segDist(got[i - 1], goal[j - 1])), D[i - 1][j] + G, D[i][j - 1] + G); }
+  for (let i = 0; i <= n; i++) { D.push([]); for (let j = 0; j <= m; j++) D[i][j] = i === 0 ? j * G : j === 0 ? i * G : Math.min(D[i - 1][j - 1] + sd(i - 1, j - 1), D[i - 1][j] + G, D[i][j - 1] + G); }
   const bad = new Set(); let i = n, j = m;
-  while (i > 0 || j > 0) { if (i > 0 && j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + (got[i - 1] === goal[j - 1] ? 0 : 0.3 + segDist(got[i - 1], goal[j - 1])))) < 1e-9) { if (got[i - 1] !== goal[j - 1]) bad.add(i - 1); i--; j--; } else if (i > 0 && Math.abs(D[i][j] - (D[i - 1][j] + G)) < 1e-9) { bad.add(i - 1); i--; } else j--; }
+  while (i > 0 || j > 0) { if (i > 0 && j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + sd(i - 1, j - 1))) < 1e-9) { if (got[i - 1] !== goal[j - 1]) bad.add(i - 1); i--; j--; } else if (i > 0 && Math.abs(D[i][j] - (D[i - 1][j] + G)) < 1e-9) { bad.add(i - 1); i--; } else j--; }
   return bad;
 }
 

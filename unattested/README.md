@@ -2,11 +2,14 @@
 
 **https://ecuzmici.github.io/experiment/unattested/**
 
+![A map of an invented land, coloured by language](card.png)
+
 A land of languages nobody ever spoke. One village starts with one language. Its
 people spread out, their speech keeps changing, and 4,000 years later there are a
 dozen languages, most of them no longer able to follow each other. You can drag
 through the years, tap any place to hear it, and pull up the full history of any
-word: when it changed, how, and where the change came from.
+word: when it changed, how, and where the change came from. Or walk from one coast to
+the other and listen to a single word change from village to village.
 
 There is also a daily puzzle. It gives you one word as five places say it today and
 asks for the word they all came from. Your guess is run forward through every sound

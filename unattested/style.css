@@ -153,6 +153,8 @@ h2 small { font-weight: 400; font-size: 15px; color: var(--mute); margin-left: 6
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+.tree { display: block; margin: 6px 0 4px; font-family: var(--sans); overflow: visible; } .tree a { cursor: pointer; }
+
 /* a walk */
 .walk { margin-top: 18px; border-top: 1px solid var(--ink); }
 .walk button { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 5px 8px 5px 6px; border-bottom: 1px solid var(--rule); }

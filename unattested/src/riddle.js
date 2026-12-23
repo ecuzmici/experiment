@@ -2,11 +2,13 @@
 import { Rng } from './rng.js';
 import { CONCEPTS, NC } from './lexicon.js';
 import { LAW, applyLaw } from './laws.js';
-import { repair, isV, isC, wordDist, vowelCount, plain } from './phon.js';
+import { repair, isV, isC, wordDist, vowelCount, plain, plainSeg } from './phon.js';
 import { at, TICKS } from './history.js';
 import { lineage, langOf, placeName } from './story.js';
 
 const same = (a, b) => a.s.length === b.s.length && a.s.every((g, i) => g === b.s[i]);
+// two kinds of r look alike on the page, so they count as alike in the puzzle
+const alike = (a, b) => a.s.length === b.s.length && a.s.every((g, i) => g === b.s[i] || plainSeg(g) === plainSeg(b.s[i]));
 // a word that came down with nothing but sound changes, no borrowing or swapping
 function pure(n, c) { while (n && n.k === 'law') n = n.p; return n && n.k === 'root' && n.c === c; }
 
@@ -38,7 +40,7 @@ export function makeRiddle(W, seed) {
       while (pick.length < 5) {
         let b = -1, bs = -1;
         for (const i of ok) {
-          if (pick.some((p) => same(now[p].lex[c].w, now[i].lex[c].w))) continue;
+          if (pick.some((p) => alike(now[p].lex[c].w, now[i].lex[c].w))) continue;
           let d = 1; for (const p of pick) d = Math.min(d, wordDist(now[p].lex[c].w, now[i].lex[c].w));
           const sc = d + (pick.some((p) => cen.of[p] === cen.of[i]) ? 0 : 0.35) + 0.12 * r.next();
           if (sc > bs) { bs = sc; b = i; }
@@ -47,7 +49,7 @@ export function makeRiddle(W, seed) {
       }
       if (pick.length < 5) continue;
       const ds = pick.map((i) => wordDist(root.w, now[i].lex[c].w));
-      if (ds.some((d) => d < 0.06)) continue;                      // nobody gets the answer for free
+      if (ds.some((d) => d < 0.06) || pick.some((i) => alike(root.w, now[i].lex[c].w))) continue;                      // nobody gets the answer for free
       const mean = ds.reduce((a, b) => a + b, 0) / 5, short = pick.filter((i) => now[i].lex[c].w.s.length < 3).length;
       const score = -Math.abs(mean - 0.36) * 2 - short * 0.3 + new Set(pick.map((i) => cen.of[i])).size * 0.12;
       if (!best || score > best.score) best = { c, pick, score, mean };
@@ -82,11 +84,11 @@ function twins(W, o) {
   for (let i = 0; i < s.length; i++) for (const g of all) {
     if (g === s[i] || isV(g) !== isV(s[i])) continue;
     const q = s.slice(); q[i] = g; const w = stressed(W, q); if (!w || repair(w) !== w && !same(repair(w), w)) continue;
-    if (o.paths.every((p, k) => same(forward(p, w).w, o.goal[k]))) out.push(w);
+    if (o.paths.every((p, k) => alike(forward(p, w).w, o.goal[k]))) out.push(w);
   }
   return out;
 }
-export function judge(o, w) { return o.paths.map((p, k) => { const f = forward(p, w); return { got: f.w, steps: f.steps, ok: same(f.w, o.goal[k]) }; }); }
+export function judge(o, w) { return o.paths.map((p, k) => { const f = forward(p, w); return { got: f.w, steps: f.steps, ok: alike(f.w, o.goal[k]) }; }); }
 // another inherited word the five share, given away as a clue
 export function clue(W, o, n) {
   const now = o.pick.map((i) => at(W.V[i], TICKS)), want = new Set(o.root.s), list = [];

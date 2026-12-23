@@ -10,6 +10,7 @@ import { speak, voiceFor, hush } from './voice.js';
 import { lexDist } from './history.js';
 import { showPuzzle } from './puzzle.js';
 import { showAbout } from './about.js';
+import { tree } from './tree.js';
 
 export const HOME_SHEET = 784;
 const S = { from: -1, walk: null, seed: null, W: null, t: TICKS, place: -1, concept: null, law: null, panel: null, playing: false, wide: false };
@@ -18,7 +19,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const wideQ = matchMedia('(min-width: 900px)');
 
 const map = new MapView($('canvas'), {
-  tap(i) { if (S.from >= 0 && i >= 0 && S.W && i !== S.from) { const a = S.from; S.from = -1; hint(''); openWalk(route2(a, i)); return; } S.from = -1; endWalk(); stop(); hint(''); if (i < 0 || !S.W) { if (S.panel && !wideQ.matches) closePanel(); return; } if (!at(S.W.V[i], S.t)) { hint('Nobody lives here yet'); return; } openPlace(i); },
+  tap(i) { if (S.from >= 0 && i >= 0 && S.W && i !== S.from && at(S.W.V[i], S.t)) { const a = S.from; S.from = -1; hint(''); openWalk(route2(a, i)); return; } S.from = -1; endWalk(); stop(); hint(''); if (i < 0 || !S.W) { if (S.panel && !wideQ.matches) closePanel(); return; } if (!at(S.W.V[i], S.t)) { hint('Nobody lives here yet'); return; } openPlace(i); },
   touch() { if (S.auto) stop(); },
   hover(i) { $('canvas').style.cursor = i >= 0 && S.W && at(S.W.V[i], S.t) ? 'pointer' : 'grab'; },
 });
@@ -48,7 +49,7 @@ async function openSheet(seed, then) {
     if (s.stage === 'ready') { S.W = s.W; map.setWorld(s.W); $('play').disabled = false; S.t = TICKS; year(TICKS); }
   });
   if (my !== run) return;
-  S.W = W; map.setWorld(W); $('play').disabled = false; layer();
+  S.W = W; map.setWorld(W); $('play').disabled = false; layer(); if (S.panel === 'land') openLand(true);
   if (then) then(W);
 }
 
@@ -108,9 +109,9 @@ function showLaw(e) { S.law = map.law = e; S.concept = null; map.mode = 'langs';
 // ---------------------------------------------------------------- the panel
 function openPanel(kind, ...kids) {
   if (kind !== 'walk') endWalk();
-  S.panel = kind; const was = mapEl.classList.contains('open');
+  const was_ = S.panel; S.panel = kind; const was = mapEl.classList.contains('open');
   inn.replaceChildren(h('div', null, kids)); inn.scrollTop = 0;
-  mapEl.classList.add('open'); if (!was) panel.style.setProperty('--ph', '58%');
+  mapEl.classList.add('open'); if (!was || (kind !== was_ && (kind === 'word' || kind === 'law' || kind === 'walk'))) panel.style.setProperty('--ph', '58%');
   pads();
 }
 function pads() { if (wideQ.matches) { map.pad = { t: 0, r: 0, b: 0, l: 0 }; return; } const o = mapEl.classList.contains('open'); const bar = document.querySelector('.time').offsetHeight; map.pad = { t: 46, r: 0, l: 0, b: o ? Math.max(0, panel.offsetHeight - bar) : 0 }; }
@@ -138,7 +139,7 @@ function openLand(keep) {
   let shown = 10;
   const lawList = h('ul'), drawLaws = () => { lawList.replaceChildren(...laws.slice(0, shown).map((e) => h('li', null, h('button.row', { on: { click: () => openLaw(e) } }, h('span', null, LAW[e.law].name), h('span.n', null, `${e.reach || 'no'} place${e.reach === 1 ? '' : 's'}, from ${yr(e.t)}`)))), shown < laws.length ? h('li', null, h('button.btn', { style: 'margin-top:14px', on: { click: () => { shown = laws.length; drawLaws(); } } }, `All ${laws.length} sound changes`)) : null); };
   drawLaws();
-  const dead = W.dead.filter((d) => d.t <= S.t).sort((a, b) => b.villages.length - a.villages.length);
+  const dead = (W.dead || []).filter((d) => d.t <= S.t).sort((a, b) => b.villages.length - a.villages.length);
   const input = h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 999999, value: S.seed, 'aria-label': 'Sheet number', id: 'sheetno' });
   const goTo = () => { const n = Math.max(1, Math.min(999999, Math.floor(+input.value) || 1)); location.hash = '#/' + n; };
   openPanel('land',
@@ -153,6 +154,7 @@ function openLand(keep) {
       h('li', null, h('i', { style: 'height:0;border-top:1px solid var(--ink)' }), 'A thin line means neighbours who still understand each other.')),
     h('h2', null, c.langs.length === 1 ? 'One language' : `${c.langs.length} languages`, h('small', null, `in the year ${yr(S.t)}`)),
     h('ul', null, c.langs.map((l) => { const s = at(W.V[l.seat], S.t); return h('li', null, h('button.row', { on: { click: () => openPlace(l.seat) } }, h('span', null, swatch(s.rgb), h('b', { style: 'font-weight:600' }, l.name), l.nameConcept ? h('span.n', null, `  their word for “${CONCEPTS[CI[l.nameConcept]].gloss}”`) : null), h('span.n', null, `${l.n} place${l.n > 1 ? 's' : ''}`))); })),
+    W.done ? [h('h2', null, 'How they split', h('small', null, 'thicker means more places')), tree(W, Math.max(320, Math.min(420, inn.clientWidth - (wideQ.matches ? 56 : 36) || 354)), openPlace), W.dead.length ? h('p.sub', null, 'A cross marks a language that died out.') : null] : null,
     dead.length ? [h('h2', null, 'Gone'), h('p.sub', null, 'Their speakers’ children grew up speaking something else.'), h('ul', null, dead.map((d) => h('li', null, h('button.row', { on: { click: () => { year(Math.max(0, d.at)); openPlace(d.last); sync(); } } }, h('span', null, h('b', { style: 'font-weight:600' }, d.name), h('span.n', null, `  last heard in ${placeName(W, d.last, d.t)}`)), h('span.n', null, yr(d.t))))))] : null,
     h('h2', null, 'Sound changes', h('small', null, 'widest first')), lawList,
     h('h2', null, 'Another land'),

@@ -135,21 +135,15 @@ export function originAt(W, m, t, t0) {
   }
   return cur;
 }
-// languages whose last village changed its speech
+// languages whose villages went over to somebody else's speech
 function theDead(W) {
-  const dead = [];
-  for (const e of W.events) {
-    if (e.type !== 'spread') continue;
-    const lost = [...e.got.keys()].filter((i) => W.V[i].tl.some((s) => s.e === e && s.via !== undefined));
-    if (!lost.length) continue;
-    const t0 = Math.floor(e.t / SLICE) * SLICE, c = W.census.get(t0);
-    const by = new Map(); for (const i of lost) { const k = c.of[i]; if (k >= 0) { if (!by.has(k)) by.set(k, []); by.get(k).push(i); } }
-    for (const [k, list] of by) {
-      const L = c.langs[k], survivors = L.m.filter((i) => !list.includes(i) && !W.V[i].tl.some((s) => s.e.type === 'spread' && s.via !== undefined && s.t >= t0));
-      if (survivors.length) continue;
-      const lastOne = L.m.map((i) => [Math.max(0, ...W.V[i].tl.filter((s) => s.e.type === 'spread' && s.via !== undefined && s.t >= t0).map((s) => s.t)), i]).sort((a, b) => b[0] - a[0])[0];
-      if (!dead.some((d) => d.name === L.name)) dead.push({ name: L.name, e, villages: L.m, t: lastOne[0], last: lastOne[1], lang: L, at: t0 });
-    }
+  const C = [...W.census.values()], dead = [];
+  for (let k = 0; k + 1 < C.length; k++) for (const l of C[k].langs) {
+    if (C[k + 1].langs.some((q) => q.parent === l.i)) continue;
+    const went = l.m.map((m) => { const s = W.V[m].tl.find((q) => q.e.type === 'spread' && q.via !== undefined && q.t > C[k].t && q.t <= C[k + 1].t); return s ? [s.t, m] : null; }).filter(Boolean).sort((a, b) => b[0] - a[0]);
+    if (went.length * 2 <= l.n) continue; // it only grew back together with a neighbour
+    l.dead = true;
+    dead.push({ name: l.name, lang: l, villages: l.m, at: C[k].t, t: went[0][0], last: went[0][1] });
   }
   return dead;
 }

@@ -83,3 +83,8 @@ test('puzzles are fair', () => {
 test('the voice makes sound, and only sound', () => {
   for (const v of land.V.slice(0, 40)) { const y = render([v.name.w], { f0: 120, tract: 1, rate: 1 }); let e = 0; for (const x of y) { assert.ok(Number.isFinite(x) && Math.abs(x) <= 1); e += x * x; } assert.ok(e / y.length > 1e-4, plain(v.name.w)); }
 });
+
+test('every file parses', async () => {
+  const { execFileSync } = await import('node:child_process'), { readdirSync } = await import('node:fs');
+  for (const f of readdirSync(new URL('../src/', import.meta.url))) execFileSync(process.execPath, ['--check', new URL('../src/' + f, import.meta.url).pathname]);
+});

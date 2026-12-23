@@ -21,7 +21,7 @@
 </head>
 <body data-view="map">
 <header class="top">
-  <a class="mark" href="#/" aria-label="Unattested, back to the map"><span aria-hidden="true">*</span>unattested</a>
+  <a class="mark" href="#/784" aria-label="Unattested, back to the first land"><span aria-hidden="true">*</span>unattested</a>
   <nav aria-label="Pages">
     <a href="#/" data-nav="map">Map</a>
     <a href="#/puzzle" data-nav="puzzle">Puzzle</a>
@@ -37,7 +37,7 @@
     <div class="time">
       <button type="button" id="play" aria-label="Play the 4,000 years"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg></button>
       <div class="track"><input id="year" type="range" min="0" max="200" step="1" value="200" aria-label="Year"><div class="ticks" aria-hidden="true"><i>0</i><i>1000</i><i>2000</i><i>3000</i><i>4000</i></div></div>
-      <output id="yearout" for="year"></output>
+      <output id="yearout" for="year" aria-live="off"></output>
     </div>
     <aside class="panel" id="panel" aria-live="off"><button type="button" class="grip" id="grip" aria-label="Resize the panel"></button><div class="panel-in" id="panelin"></div></aside>
   </section>
