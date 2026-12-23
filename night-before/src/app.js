@@ -24,6 +24,7 @@ function open(id) {
   const N = nightFor(id); if (!N) { main.replaceChildren(h('p.boot', null, 'That night won’t come clear. Try another.')); return; }
   G = { id, N, B: new Notebook(N), t: 0, who: null, last: null, struck: new Set(), done: null, told: opening(N) };
   const s = store()[id]; if (s) { for (const q of s.asked || []) { const a = answer(q); if (a) G.B.add(a); } G.struck = new Set((s.struck || []).filter((p) => N.cast.includes(p))); G.hints = s.hints || 0; G.done = s.done || null; }
+  for (const a of G.B.log) if (a.t !== undefined) G.t = a.t; // pick up where they left off
   if (G.done) reveal(true); else { play(); if (!G.B.log.length) intro(); }
 }
 const save = () => put((s) => { s[G.id] = { asked: G.B.log.map((a) => Notebook.id(a)), struck: [...G.struck], hints: G.hints || 0, done: G.done, at: Date.now() }; const ks = Object.keys(s).filter((k) => s[k].at).sort((a, b) => s[b].at - s[a].at); for (const k of ks.slice(80)) delete s[k]; });
@@ -174,12 +175,12 @@ function accuse(forced) {
 function reveal(again) {
   const N = G.N, right = G.done.who === N.thief, stage = h('div.stage'), th = THING[N.thing];
   stage.innerHTML = house(N, 'r') + '<canvas class="snowfall"></canvas>'; const sky = h('div.sky'); stage.append(sky);
-  const now = h('div.now', { 'aria-live': 'polite' }), scrub = h('div.scrub', null, Array.from({ length: T }, (_, t) => h('button', { class: t === N.k || t === N.h ? 'hot' : '', on: { click: () => { stop(); step(t); } }, 'aria-label': clock(t) }, clockShort(t)))), rest = h('div'), ctl = h('div.btns');
+  const now = h('div.now', { 'aria-live': 'polite' }), scrub = h('div.scrub', null, Array.from({ length: T }, (_, t) => h('button', { on: { click: () => { stop(); step(t); } }, 'aria-label': clock(t) }, clockShort(t)))), rest = h('div'), ctl = h('div.btns');
   main.replaceChildren(h('div.play', null, stage, h('div.under', null, h('div.truth', null, now, scrub, ctl, rest)))); scrollTo(0, 0);
-  const D = dolls(stage); snow(stage.querySelector('.snowfall')); let cur = -1, timer = 0, run = 0;
+  const D = dolls(stage); snow(stage.querySelector('.snowfall')); let cur = -1, timer = 0, far = again ? T : -1;
   const posOf = (t) => { const R = {}; for (const p of N.cast) { const k = N.loc[p][t] === 'bed' ? 'bed:' + p : N.loc[p][t]; (R[k] = R[k] || []).push(p); } const o = {}; for (const k in R) R[k].forEach((p, i) => { o[p] = spot(N, k.startsWith('bed') ? 'bed' : k, p, i, R[k].length); }); return [o, R]; };
   function step(t, walk) {
-    const [pos, R] = posOf(t), was_ = cur >= 0 ? posOf(cur)[0] : null; const from = cur; cur = t; run++;
+    const [pos, R] = posOf(t), was_ = cur >= 0 ? posOf(cur)[0] : null; const from = cur; cur = t; far = Math.max(far, t);
     lights(stage, (k) => !!R[k]);
     for (const p of N.cast) { const e = D[p], [x, y, s] = pos[p];
       if (walk && was_ && !still.matches && e.animate) { const pts = [was_[p], ...route(N, p, N.loc[p][from], N.loc[p][t]), pos[p]]; let L = 0; const ds = pts.map((q, i) => (i ? (L += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1])) : 0)); e.style.transition = 'none'; at(e, x, y, s); if (L > 1) e.animate(pts.map((q, i) => ({ transform: `translate(${q[0]}px, ${q[1]}px) scale(${q[2] || s})`, offset: ds[i] / L })), { duration: Math.min(2800, 700 + L * 9), easing: 'ease-in-out' }); }
@@ -188,7 +189,7 @@ function reveal(again) {
     pr.innerHTML = t < k ? `<g transform="translate(${px} ${py})">${PROP[N.thing]()}</g>` : t < hh ? `<g transform="translate(${tp[0] + 9} ${tp[1] - 12}) scale(.8)">${PROP[N.thing]()}</g>` : `<g transform="translate(${hx} ${hy}) scale(.8)">${PROP[N.thing]()}</g>`;
     if (t >= k && t < hh) D[N.thief].parentNode.append(D[N.thief]);
     sky.replaceChildren(h('b', null, cap(clock(t))));
-    now.className = 'now' + (t === k || t === hh ? ' hot' : ''); now.replaceChildren(...caption(N, t)); [...scrub.children].forEach((b, i) => b.classList.toggle('cur', i === t));
+    now.className = 'now' + (t === k || t === hh ? ' hot' : ''); now.replaceChildren(...caption(N, t)); [...scrub.children].forEach((b, i) => { b.classList.toggle('cur', i === t); b.classList.toggle('hot', i <= far && (i === N.k || i === N.h)); });
     if (walk) { if (pianoAt(N, t)) tune(hash(N.seed, t)); else chime(t); }
   }
   const stop = () => { clearTimeout(timer); timer = 0; button(); };
